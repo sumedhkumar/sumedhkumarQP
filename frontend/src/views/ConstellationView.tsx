@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useStore } from "../store/useStore";
-import { AGENTS, type AgentName, type AgentResult } from "../lib/types";
+import { AGENTS, visibleAgents, type AgentName, type AgentResult } from "../lib/types";
 import { weakGpu } from "../lib/format";
 
 const ConstellationScene = lazy(() => import("../scenes/ConstellationScene"));
@@ -18,14 +18,16 @@ function Constellation2D() {
   const agents = useStore((s) => s.agents);
   const selected = useStore((s) => s.selectedAgent);
   const set = useStore((s) => s.set);
-  const pts = AGENTS.map((_, i) => ({ x: 70 + i * 120, y: 150 + Math.sin(i * 1.3) * 70 }));
+  const pipeline = useStore((s) => s.pipeline);
+  const roster = visibleAgents(pipeline);
+  const pts = roster.map((_, i) => ({ x: 70 + i * 120, y: 150 + Math.sin(i * 1.3) * 70 }));
   return (
-    <svg viewBox="0 0 860 320" className="h-full w-full">
+    <svg viewBox={`0 0 ${140 + (roster.length - 1) * 120} 320`} className="h-full w-full">
       {pts.slice(1).map((p, i) => (
-        <motion.line key={i} x1={pts[i].x} y1={pts[i].y} x2={p.x} y2={p.y} stroke={AGENTS[i].color} strokeWidth="2" strokeDasharray="6 5"
+        <motion.line key={i} x1={pts[i].x} y1={pts[i].y} x2={p.x} y2={p.y} stroke={roster[i].color} strokeWidth="2" strokeDasharray="6 5"
           animate={{ strokeDashoffset: [0, -22] }} transition={{ duration: 1.2, repeat: Infinity, ease: "linear" }} opacity={0.6} />
       ))}
-      {AGENTS.map((a, i) => {
+      {roster.map((a, i) => {
         const live = agents[a.name];
         const veto = Date.now() - live.vetoAt < 1800;
         return (
@@ -125,6 +127,8 @@ export function ConstellationView() {
   const selected = useStore((s) => s.selectedAgent);
   const force2D = useStore((s) => s.force2D);
   const [weak] = useState(() => weakGpu());
+  const pipeline = useStore((s) => s.pipeline);
+  const roster = visibleAgents(pipeline);
   const use2D = force2D || weak;
   return (
     <div className="relative h-full overflow-hidden rounded-2xl border border-white/[0.06]" data-tour="constellation" data-testid="constellation">
@@ -137,7 +141,7 @@ export function ConstellationView() {
       </div>
       <div className="pointer-events-none absolute left-4 top-4 z-10">
         <div className="font-display text-xl font-semibold text-white">Agent Constellation</div>
-        <div className="mt-0.5 text-xs text-slate-400">Scout → Cartographer → Hunter → Analyst → Guardian → Executioner → Chronicler · click an orb to inspect {use2D ? "· 2D mode" : "· drag to orbit"}</div>
+        <div className="mt-0.5 text-xs text-slate-400">{roster.map((a) => a.name).join(" → ")} · click an orb to inspect {use2D ? "· 2D mode" : "· drag to orbit"}</div>
       </div>
       <Ticker />
       <AnimatePresence>{selected && <AgentPanel key={selected} name={selected} />}</AnimatePresence>

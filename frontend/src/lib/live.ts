@@ -12,6 +12,7 @@ export async function loadState(): Promise<void> {
   S().set({
     mode: d.mode as string, dataSource: d.data_source as string, execution: d.execution as string,
     banner: (d.banner as string) ?? null, analystMode: d.analyst_mode as string, model: d.model as string,
+    pipeline: d.pipeline as string[],
     kpis: d.kpis as Kpis, positions: d.positions as never[], equity: d.equity_curve as never[],
     session: d.session as SessionInfo, rules: d.rules as never, params: d.params as never,
     mt5: d.mt5 as Mt5Health, confirmPhrase: d.confirm_phrase as string, mt5ModeEnv: d.mt5_mode_env as string,

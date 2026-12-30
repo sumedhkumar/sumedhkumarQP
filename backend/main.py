@@ -16,7 +16,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from .agents import PIPELINE_ORDER
 from .config import CONFIRM_PHRASE, INSTRUMENTS, settings
 from .core.backtest import run_backtest
 from .core.events import EventHub
@@ -82,7 +81,7 @@ async def state() -> dict:
     return {
         "mode": s.mode_label(), "data_source": s.state.data_source, "execution": s.state.execution,
         "banner": s.state.banner, "analyst_mode": s.analyst.mode, "model": settings.anthropic_model,
-        "instruments": list(INSTRUMENTS), "pipeline": PIPELINE_ORDER,
+        "instruments": list(INSTRUMENTS), "pipeline": [a.name for a in s.agents],
         "kpis": s.kpis(), "positions": s.positions(), "equity_curve": s.paper.equity_curve[-600:],
         "last_cycle": s.state.last_cycle,
         "session": session_info(datetime.fromtimestamp(s.clock(), tz=timezone.utc)),
@@ -321,7 +320,7 @@ async def ws(websocket: WebSocket) -> None:
     await websocket.accept()
     hub.clients.add(websocket)
     s = svc()
-    await websocket.send_json({"type": "hello", "data": {"mode": s.mode_label(), "pipeline": PIPELINE_ORDER}})
+    await websocket.send_json({"type": "hello", "data": {"mode": s.mode_label(), "pipeline": [a.name for a in s.agents]}})
     try:
         while True:
             msg = await websocket.receive_text()

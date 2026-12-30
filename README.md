@@ -33,6 +33,15 @@ Press `Ctrl+C` to stop both. To restart, run `python run.py` again.
 
 The Analyst receives the Hunter's candidate plus compact context and must return **strict JSON**, which is validated by Pydantic (`AnalystDecision`). On invalid JSON it retries once, then falls back to `NO_TRADE`. Claude can only **refine or reject**: entry and SL are pinned to the Hunter's numbers, and targets are clamped to the candidate's range. Rate limits, timeouts and network errors show a friendly toast, and that setup is scored by the rule-based Analyst instead. Without a key, the rule-based Analyst is used throughout.
 
+## Optional: the Herald agent (crowd tone)
+
+Herald adds one line beside a sweep: how often gold or bitcoin was mentioned on the latest day available, and the Sentiment Index for that day. It is a note for the person watching. It does not veto, trade or change the Analyst's input, and it does not replace the news-hour filter.
+
+1. Get a key: [AssetFeed Market Data API](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=sumedhkumarQP).
+2. In `.env`, set `ASSETFEED_AGENT=true` and `ASSETFEED_API_KEY=...`, then restart.
+
+It is off by default. It runs only when the Hunter finds a setup, after the Executioner, and asks for 7 days of daily figures (kept for the rest of the UTC day); `ASSETFEED_DAYS` takes 14, 30, 90, 180 or 365 if your key allows it. The figures count posts from monitored sources such as Telegram, X and Reddit, not news articles. The data is daily and the latest day can be the day before yesterday, so the date is always shown. These are real-world figures even in Demo Mode, where the candles are synthetic.
+
 ## Switching from Demo to MetaTrader 5 (Windows only)
 
 1. Install and open **MetaTrader 5**, then log in to your **demo** account.

@@ -39,6 +39,7 @@ interface State {
   execution: string;
   banner: string | null;
   analystMode: string;
+  pipeline: string[];
   model: string;
   kpis: Kpis | null;
   positions: (PaperPosition | Mt5Position)[];
@@ -70,7 +71,7 @@ interface State {
 
 const emptyAgents = () =>
   Object.fromEntries(
-    (["Scout", "Cartographer", "Hunter", "Analyst", "Guardian", "Executioner", "Chronicler"] as AgentName[]).map((n) => [
+    (["Scout", "Cartographer", "Hunter", "Analyst", "Guardian", "Executioner", "Herald", "Chronicler"] as AgentName[]).map((n) => [
       n, { history: [], pulse: 0, vetoAt: 0 } as AgentLive,
     ]),
   ) as unknown as Record<AgentName, AgentLive>;
@@ -96,6 +97,7 @@ export const useStore = create<State>((set, get) => ({
   execution: "paper",
   banner: null,
   analystMode: "mock",
+  pipeline: [],
   model: "",
   kpis: null,
   positions: [],

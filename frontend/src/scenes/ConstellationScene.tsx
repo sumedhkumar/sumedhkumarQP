@@ -5,20 +5,20 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useStore } from "../store/useStore";
-import { AGENTS, type AgentName } from "../lib/types";
+import { visibleAgents, type AgentName } from "../lib/types";
 
 /** Agent positions on a tilted spiral so beams read left-to-right as data flows. */
-export const POSITIONS: THREE.Vector3[] = AGENTS.map((_, i) => {
-  const a = -Math.PI * 0.85 + (i / (AGENTS.length - 1)) * Math.PI * 1.7;
-  return new THREE.Vector3(Math.sin(a) * 5.2, Math.sin(i * 1.3) * 0.9 + (i % 2 ? 0.5 : -0.4), -Math.cos(a) * 2.4 - 1.2);
-});
-const MT5_POS = new THREE.Vector3(POSITIONS[5].x + 1.6, POSITIONS[5].y - 2.0, POSITIONS[5].z + 0.6);
+const layout = (count: number): THREE.Vector3[] =>
+  Array.from({ length: count }, (_, i) => {
+    const a = -Math.PI * 0.85 + (i / (count - 1)) * Math.PI * 1.7;
+    return new THREE.Vector3(Math.sin(a) * 5.2, Math.sin(i * 1.3) * 0.9 + (i % 2 ? 0.5 : -0.4), -Math.cos(a) * 2.4 - 1.2);
+  });
+type Spec = ReturnType<typeof visibleAgents>[number];
 const ROSE = new THREE.Color("#f43f5e");
 const AMBER = new THREE.Color("#f59e0b");
 const EMERALD = new THREE.Color("#10b981");
 
-function Orb({ index }: { index: number }) {
-  const spec = AGENTS[index];
+function Orb({ index, spec, position }: { index: number; spec: Spec; position: THREE.Vector3 }) {
   const group = useRef<THREE.Group>(null);
   const core = useRef<THREE.MeshStandardMaterial>(null);
   const halo = useRef<THREE.Mesh>(null);
@@ -55,7 +55,7 @@ function Orb({ index }: { index: number }) {
       (halo.current.material as THREE.MeshBasicMaterial).opacity = 0.1 + flash.current * 0.25;
     }
     if (group.current) {
-      const p = POSITIONS[index];
+      const p = position;
       const shake = vetoRecent ? Math.sin(state.clock.elapsedTime * 60) * 0.06 : 0;
       group.current.position.set(p.x + shake, p.y + Math.sin(state.clock.elapsedTime * 0.8 + index) * 0.12, p.z);
     }
@@ -121,7 +121,8 @@ function Beam({ from, to, toName, color }: { from: THREE.Vector3; to: THREE.Vect
 }
 
 /** MT5 terminal node: the Executioner fires an emerald beam into it when an order is placed. */
-function Mt5Node() {
+function Mt5Node({ from }: { from: THREE.Vector3 }) {
+  const MT5_POS = useMemo(() => new THREE.Vector3(from.x + 1.6, from.y - 2.0, from.z + 0.6), [from]);
   const mat = useRef<THREE.MeshStandardMaterial>(null);
   const beam = useRef<any>(null);
   const seen = useRef(useStore.getState().mt5Pulse);
@@ -138,7 +139,7 @@ function Mt5Node() {
   });
   return (
     <group>
-      <Line ref={beam} points={[POSITIONS[5], MT5_POS]} color="#10b981" lineWidth={2.4} transparent opacity={0.15} toneMapped={false} />
+      <Line ref={beam} points={[from, MT5_POS]} color="#10b981" lineWidth={2.4} transparent opacity={0.15} toneMapped={false} />
       <mesh position={MT5_POS} rotation={[0.4, 0.6, 0]}>
         <boxGeometry args={[0.7, 0.7, 0.7]} />
         <meshStandardMaterial ref={mat} color="#064e3b" emissive="#10b981" emissiveIntensity={0.4} roughness={0.3} metalness={0.6} toneMapped={false} />
@@ -151,7 +152,7 @@ function Mt5Node() {
 }
 
 /** Flies the camera to the selected agent; returns home when deselected. Auto-rotates when idle. */
-function CameraRig({ controls }: { controls: React.MutableRefObject<OrbitControlsImpl | null> }) {
+function CameraRig({ controls, agents, positions }: { controls: React.MutableRefObject<OrbitControlsImpl | null>; agents: Spec[]; positions: THREE.Vector3[] }) {
   const home = useMemo(() => new THREE.Vector3(0, 3.2, 14.5), []);
   const target = useMemo(() => new THREE.Vector3(), []);
   const desired = useMemo(() => new THREE.Vector3(), []);
@@ -168,7 +169,7 @@ function CameraRig({ controls }: { controls: React.MutableRefObject<OrbitControl
     }
     if (flying.current) {
       if (sel) {
-        const p = POSITIONS[AGENTS.findIndex((a) => a.name === sel)];
+        const p = positions[agents.findIndex((a) => a.name === sel)];
         target.copy(p);
         desired.copy(p).add(new THREE.Vector3(p.x * 0.25, 1.1, 3.6));
       } else {
@@ -199,6 +200,9 @@ function CameraRig({ controls }: { controls: React.MutableRefObject<OrbitControl
 
 export default function ConstellationScene() {
   const controls = useRef<OrbitControlsImpl | null>(null);
+  const pipeline = useStore((s) => s.pipeline);
+  const agents = useMemo(() => visibleAgents(pipeline), [pipeline]);
+  const positions = useMemo(() => layout(agents.length), [agents]);
   return (
     <Canvas dpr={[1, 2]} camera={{ position: [0, 3.2, 14.5], fov: 50 }} gl={{ antialias: true, powerPreference: "high-performance" }}
       onPointerMissed={() => useStore.getState().set({ selectedAgent: null })}>
@@ -209,13 +213,13 @@ export default function ConstellationScene() {
       <pointLight position={[-6, -3, 4]} intensity={25} color="#22d3ee" />
       <Stars radius={60} depth={40} count={2500} factor={3} fade speed={0.6} />
       <Sparkles count={90} scale={[16, 6, 8]} size={2.2} speed={0.35} color="#67e8f9" opacity={0.5} />
-      {AGENTS.slice(1).map((a, i) => (
-        <Beam key={a.name} from={POSITIONS[i]} to={POSITIONS[i + 1]} toName={a.name} color={AGENTS[i].color} />
+      {agents.slice(1).map((a, i) => (
+        <Beam key={a.name} from={positions[i]} to={positions[i + 1]} toName={a.name} color={agents[i].color} />
       ))}
-      {AGENTS.map((a, i) => <Orb key={a.name} index={i} />)}
-      <Mt5Node />
+      {agents.map((a, i) => <Orb key={a.name} index={i} spec={a} position={positions[i]} />)}
+      <Mt5Node from={positions[agents.findIndex((a) => a.name === "Executioner")]} />
       <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={4} maxDistance={20} autoRotateSpeed={0.5} enableDamping />
-      <CameraRig controls={controls} />
+      <CameraRig controls={controls} agents={agents} positions={positions} />
       <EffectComposer>
         <Bloom intensity={1.1} luminanceThreshold={0.2} luminanceSmoothing={0.5} mipmapBlur />
       </EffectComposer>

@@ -45,6 +45,11 @@ class Settings:
     anthropic_model: str = field(default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5").strip())
     analyst_timeout_s: float = field(default_factory=lambda: _float("ANALYST_TIMEOUT_S", 30.0))
 
+    # Optional Herald agent: daily AssetFeed mention count and sentiment, display only.
+    assetfeed_agent: bool = field(default_factory=lambda: _bool("ASSETFEED_AGENT", False))
+    assetfeed_api_key: str = field(default_factory=lambda: os.getenv("ASSETFEED_API_KEY", "").strip(), repr=False)
+    assetfeed_days: str = field(default_factory=lambda: os.getenv("ASSETFEED_DAYS", "").strip())
+
     mt5_mode: str = field(default_factory=lambda: os.getenv("MT5_MODE", "demo_only").strip().lower())
     mt5_login: int = field(default_factory=lambda: _int("MT5_LOGIN", 0))
     mt5_password: str = field(default_factory=lambda: os.getenv("MT5_PASSWORD", ""), repr=False)

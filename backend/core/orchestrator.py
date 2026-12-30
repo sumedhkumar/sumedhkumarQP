@@ -13,6 +13,7 @@ from ..agents import (AnalystAgent, CartographerAgent, ChroniclerAgent, Executio
                       PIPELINE_ORDER, ScoutAgent)
 from ..agents.base import CycleContext
 from ..agents.chronicler import build_daily_review
+from ..agents.herald import HeraldAgent
 from ..config import INSTRUMENTS, Settings
 from .db import Database
 from .demo_data import DemoFeed
@@ -60,6 +61,8 @@ class Services:
         self.analyst = AnalystAgent(settings.anthropic_api_key, settings.anthropic_model, settings.analyst_timeout_s)
         self.agents = [ScoutAgent(), CartographerAgent(), HunterAgent(), self.analyst, GuardianAgent(),
                        ExecutionerAgent(), ChroniclerAgent()]
+        if settings.assetfeed_agent:  # after execution, so this setup's order never waits for the reply
+            self.agents.insert(-1, HeraldAgent(settings.assetfeed_api_key, days=settings.assetfeed_days))
         self.trades_taken = 0
         self.last_prices: dict[str, float] = {}
 
@@ -191,7 +194,9 @@ class Orchestrator:
         ctx = CycleContext(instrument=instrument, cycle_id=uuid.uuid4().hex[:8], services=svc)
         svc.hub.emit("cycle_start", {"instrument": instrument, "cycle_id": ctx.cycle_id})
         for agent in svc.agents:
-            if ctx.halted and agent.name != "Chronicler":
+            if ctx.halted and agent.name not in ("Herald", "Chronicler"):
+                continue
+            if agent.name == "Herald" and ctx.setup is None:
                 continue
             if agent.name == "Chronicler" and ctx.setup is None:
                 break

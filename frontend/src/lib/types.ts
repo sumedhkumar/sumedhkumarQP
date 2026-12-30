@@ -1,4 +1,4 @@
-export type AgentName = "Scout" | "Cartographer" | "Hunter" | "Analyst" | "Guardian" | "Executioner" | "Chronicler";
+export type AgentName = "Scout" | "Cartographer" | "Hunter" | "Analyst" | "Guardian" | "Executioner" | "Herald" | "Chronicler";
 export type AgentStatus = "ok" | "skip" | "veto" | "error";
 export type Instrument = "XAUUSD" | "BTCUSD";
 export type ViewId = "constellation" | "chart" | "signals" | "backtest" | "journal" | "settings";
@@ -141,5 +141,9 @@ export const AGENTS: { name: AgentName; role: string; color: string; blurb: stri
   { name: "Analyst", role: "Claude", color: "#8b5cf6", blurb: "Claude reviews the candidate and returns strict JSON. It can only refine or reject." },
   { name: "Guardian", role: "AEGIS Risk", color: "#10b981", blurb: "Hard vetoes: spread, drawdown, RR, confidence, session, cooldown, lot sizing." },
   { name: "Executioner", role: "Execution", color: "#f59e0b", blurb: "Sends approved orders to the paper engine or MT5 with SL/TP, BE and partials." },
+  { name: "Herald", role: "Crowd Tone", color: "#eab308", blurb: "Optional. Daily AssetFeed mention count and sentiment beside a sweep. Display only; real-world figures even in Demo Mode." },
   { name: "Chronicler", role: "Journal", color: "#f472b6", blurb: "Logs every decision with the full trace and writes the end-of-day review." },
 ];
+
+/** The agents the backend actually runs: Herald is listed only when it is switched on. */
+export const visibleAgents = (pipeline: string[]) => AGENTS.filter((a) => a.name !== "Herald" || pipeline.includes(a.name));
